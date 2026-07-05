@@ -60,6 +60,7 @@
                             <span>Emballage:</span>
                             <span class="font-semibold">{{ number_format($packagingFee, 0, ',', ' ') }} FCFA</span>
                         </div>
+                        
                         <div class="flex justify-between">
                             <span>Livraison:</span>
                             <span class="font-semibold">{{ number_format($deliveryFee, 0, ',', ' ') }} FCFA</span>

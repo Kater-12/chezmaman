@@ -11,16 +11,17 @@ class MenuController extends Controller
     public function index(Request $request)
     {
         $category = $request->get('category', 'all');
-        
+
         $query = Product::where('available', true);
         if ($category !== 'all') {
             $query->where('category', $category);
         }
         $products = $query->get();
-        
-        // Group by category for sidebar/filter
+
+        // Récupération des catégories distinctes
         $categories = Product::select('category')->distinct()->pluck('category');
-        
-        return view('welcome', compact('products', 'categories', 'category'));
+
+        // ✅ Retourner la vue dédiée au menu (pas 'welcome')
+        return view('menu', compact('products', 'categories', 'category'));
     }
 }

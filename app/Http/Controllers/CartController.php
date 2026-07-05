@@ -13,6 +13,7 @@ class CartController extends Controller
     {
         $cart = CartHelper::getCart();
         $subtotal = CartHelper::getCartTotal();
+        $packagingFee = 100;
         $packagingFee = 300;
         $deliveryFee = 1000;
         $total = $subtotal + $packagingFee + $deliveryFee;

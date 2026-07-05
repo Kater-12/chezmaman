@@ -10,7 +10,7 @@ class ProductController extends Controller
 {
     public function index()
     {
-        $categories = ['Attièkè', 'Akassa', 'Riz', 'Piron', 'Accompagnement'];
+        $categories = ['Attièkè','Couscous', 'Akassa', 'Riz', 'Piron', 'Accompagnement'];
         $productsByCategory = [];
         
         foreach ($categories as $category) {
@@ -21,11 +21,11 @@ class ProductController extends Controller
         
         return view('welcome', compact('productsByCategory'));
     }
-    
+     
     public function menu()
     {
         $products = Product::where('is_available', true)->get();
-        $categories = ['Attièkè', 'Akassa', 'Riz', 'Piron', 'Accompagnement'];
+        $categories = ['Attièkè','Couscous', 'Akassa', 'Riz', 'Piron', 'Accompagnement'];
         
         return view('menu', compact('products', 'categories'));
     }

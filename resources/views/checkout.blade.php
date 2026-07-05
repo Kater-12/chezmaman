@@ -13,19 +13,46 @@
                 
                 @foreach($cart as $item)
                     <div class="flex justify-between mb-3 pb-3 border-b">
-                        <div>
-                            <span class="font-semibold">{{ $item['name'] }}</span>
-                            <span class="text-gray-600 text-sm"> x{{ $item['quantity'] }}</span>
-                        </div>
-                        <span>{{ number_format($item['price'] * $item['quantity'], 0, ',', ' ') }} FCFA</span>
+                    <div>
+                        <span class="font-semibold">{{ $item['name'] }}</span>
+                        <span class="text-gray-600 text-sm"> x{{ $item['quantity'] }}</span>
                     </div>
-                @endforeach
+                    <span>{{ number_format($item['price'] * $item['quantity'], 0, ',', ' ') }} FCFA</span>
+                </div>
+            @endforeach
+
+            <!-- ✅ CHOIX DE L'EMBALLAGE -->
+            <div class="mt-4 mb-4 p-4 bg-gray-50 rounded-lg">
+                <label class="block text-gray-700 font-bold mb-3">Choisissez votre emballage :</label>
+                <div class="space-y-2">
+                    @foreach($packagingOptions as $option)
+                        <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-orange-50 transition {{ $loop->first ? 'border-orange-500 bg-orange-50' : 'border-gray-200' }}">
+                            <input type="radio" name="packaging" value="{{ $option['value'] }}" 
+                                   class="mr-3 w-4 h-4 text-orange-500"
+                                   {{ $loop->first ? 'checked' : '' }}
+                                   onchange="updateTotal()">
+                            <span class="flex-1">
+                                <span class="font-semibold">{{ $option['icon'] }} {{ $option['label'] }}</span>
+                            </span>
+                            <span class="text-gray-600">
+                                @if($option['value'] == 0)
+                                    Gratuit
+                                @else
+                                    {{ number_format($option['value'], 0, ',', ' ') }} FCFA
+                                @endif
+                            </span>
+                        </label>
+                    @endforeach
+               
+
                 
                 <div class="space-y-2 mt-4">
                     <div class="flex justify-between">
                         <span>Sous-total:</span>
                         <span>{{ number_format($subtotal, 0, ',', ' ') }} FCFA</span>
                     </div>
+                    
+                     </div>
                     <div class="flex justify-between">
                         <span>📦 Emballage:</span>
                         <span>{{ number_format($packagingFee, 0, ',', ' ') }} FCFA</span>
@@ -101,19 +128,31 @@
 
 @push('scripts')
 <script>
-    document.getElementById('checkoutForm').addEventListener('submit', function(e) {
-        const paymentMethod = document.querySelector('input[name="payment_method"]:checked');
-        if (!paymentMethod) {
-            e.preventDefault();
-            alert('Veuillez choisir un mode de paiement');
-            return false;
-        }
+    function updateTotal() {
+        // Récupérer les valeurs
+        const subtotal = {{ $subtotal }};
+        const delivery = {{ $deliveryFee }};
+        const packagingRadios = document.querySelectorAll('input[name="packaging"]');
+        const packagingDisplay = document.getElementById('packagingDisplay');
+        const totalDisplay = document.getElementById('totalDisplay');
         
-        // Show loading
-        const btn = this.querySelector('button[type="submit"]');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Envoi en cours...';
+        let packaging = 0;
+        packagingRadios.forEach(radio => {
+            if (radio.checked) {
+                packaging = parseInt(radio.value);
+            }
+        });
+        
+        // Calculer le total
+        const total = subtotal + packaging + delivery;
+        
+        // Mettre à jour l'affichage
+        packagingDisplay.textContent = packaging > 0 ? packaging.toLocaleString() + ' FCFA' : '0 FCFA';
+        totalDisplay.textContent = total.toLocaleString() + ' FCFA';
+    }
+
+    // Initialiser au chargement
+    document.addEventListener('DOMContentLoaded', function() {
+        updateTotal();
     });
 </script>
-@endpush
-@endsection
