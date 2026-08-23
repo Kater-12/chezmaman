@@ -1,5 +1,8 @@
 <?php
 
+set_time_limit(150); // ✅ Ajouter cette ligne
+ini_set('memory_limit', '256M'); // ✅ Augmenter aussi la mémoire
+
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 

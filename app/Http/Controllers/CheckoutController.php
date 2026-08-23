@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class CheckoutController extends Controller
 {
@@ -15,85 +16,201 @@ class CheckoutController extends Controller
             return redirect()->route('menu')->with('error', 'Votre panier est vide');
         }
 
+        // Calcul du sous-total
         $subtotal = 0;
         foreach ($cart as $item) {
             $subtotal += $item['price'] * $item['quantity'];
         }
 
-        // ✅ Options d'emballage
+        // Calcul de la quantité totale
+        $totalQuantity = 0;
+        foreach ($cart as $item) {
+            $totalQuantity += $item['quantity'];
+        }
+
+        // Options d'emballage
         $packagingOptions = [
-            ['value' => 0, 'label' => 'Sachet (gratuit)', 'icon' => '🛍️'],
-            ['value' => 100, 'label' => 'Emballage Standard (100 FCFA)', 'icon' => '📦'],
-            ['value' => 300, 'label' => 'Emballage Premium (300 FCFA)', 'icon' => '🎁'],
+            ['value' => 0, 'label' => 'Sachet (gratuit)', 'icon' => '🛍️', 'type' => 'sachet'],
+            ['value' => 100, 'label' => 'Emballage Standard (100 FCFA/unité)', 'icon' => '📦', 'type' => 'standard'],
+            ['value' => 300, 'label' => 'Emballage Premium (300 FCFA/unité)', 'icon' => '🎁', 'type' => 'premium'],
         ];
 
-        // Valeur par défaut : Sachet (0)
-        $packagingFee = 0;
-        $deliveryFee = 1000;
+        $packagingPerUnit = session()->get('packaging_per_unit', 0);
+        $packagingType = session()->get('packaging_type', 'sachet');
+        $packagingFee = $packagingPerUnit * $totalQuantity;
+        
+        // ✅ ZONES DE LIVRAISON
+        $deliveryZones = [
+            ['zone' => 'Kouhounou, Menontin, Zogbo proche', 'price' => 500],
+            ['zone' => 'Gbégamey, Sainte-Rita, Étoile Rouge, Mènontin éloigné', 'price' => 700],
+            ['zone' => 'Agla, Fidjrossè, Cadjèhoun, Vodjè', 'price' => 1000],
+            ['zone' => 'Akpakpa, Jéricho, Ganhi, centre Cotonou', 'price' => 1200],
+            ['zone' => 'Godomey', 'price' => 1200],
+            ['zone' => 'Cococodji / Cocotomey', 'price' => 1500],
+            ['zone' => 'Calavi centre / Tankpè', 'price' => 1500],
+            ['zone' => 'Zogbadjè / Bidossessi', 'price' => 1800],
+            ['zone' => 'Ouèdo / Akassato / Calavi éloigné', 'price' => 2500],
+        ];
+
+        // Récupérer la zone de livraison de la session
+        $selectedZone = session()->get('delivery_zone', '');
+        $deliveryFee = session()->get('delivery_fee',0);
+        
         $total = $subtotal + $packagingFee + $deliveryFee;
 
-        return view('checkout', compact('cart', 'subtotal', 'packagingOptions', 'packagingFee', 'deliveryFee', 'total'));
+        $whatsappNumbers = [
+            ['number' => '2291915851', 'label' => 'WhatsApp 1 - +229 19 19 15 851'],
+            ['number' => '229195313398', 'label' => 'WhatsApp 2 - +229 19 53 13 398'],
+        ];
+
+        return view('checkout', compact(
+            'cart', 
+            'subtotal', 
+            'packagingOptions',
+            'packagingPerUnit',
+            'packagingType',
+            'packagingFee',
+            'deliveryZones',
+            'selectedZone',
+            'deliveryFee',
+            'total',
+            'totalQuantity',
+            'whatsappNumbers'
+        ));
     }
 
-    public function process(Request $request)
+    public function store(Request $request)
+    {
+        try {
+            // Validation
+            $request->validate([
+                'customer_name' => 'required|string|max:255',
+                'customer_phone' => 'required|string|max:255',
+                'address' => 'required|string|max:255',
+                'delivery_zone' => 'required|string',
+                'payment_method' => 'required|in:on_delivery,transfer',
+                'instructions' => 'nullable|string',
+                'packaging' => 'required|in:0,100,300',
+                'whatsapp_number' => 'required|string|max:20',
+            ]);
+
+            $cart = session()->get('cart', []);
+            if (empty($cart)) {
+                return redirect()->back()->with('error', 'Votre panier est vide');
+            }
+
+            // Calculs
+            $subtotal = 0;
+            foreach ($cart as $item) {
+                $subtotal += $item['price'] * $item['quantity'];
+            }
+
+            $totalQuantity = 0;
+            foreach ($cart as $item) {
+                $totalQuantity += $item['quantity'];
+            }
+
+            $packaging = (int) $request->input('packaging', 0);
+            $packagingFee = $packaging * $totalQuantity;
+            
+            // ✅ Récupérer le prix de la zone de livraison
+            $deliveryFee = (int) $request->input('delivery_fee', 0);
+            
+            $total = $subtotal + $packagingFee + $deliveryFee;
+
+            // Création de la commande
+            $order = Order::create([
+                'customer_name' => $request->customer_name,
+                'customer_phone' => $request->customer_phone,
+                'address' => $request->address,
+                'delivery_zone' => $request->delivery_zone,
+                'instructions' => $request->instructions,
+                'payment_method' => $request->payment_method,
+                'subtotal' => $subtotal,
+                'packaging_fee' => $packagingFee,
+                'packaging_per_unit' => $packaging,
+                'delivery_fee' => $deliveryFee,
+                'total' => $total,
+                'cart_snapshot' => $cart,
+                'status' => 'pending',
+            ]);
+
+            // Sauvegarde des articles
+            foreach ($cart as $item) {
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_name' => $item['name'],
+                    'price' => $item['price'],
+                    'quantity' => $item['quantity'],
+                ]);
+            }
+
+            // Génération du message WhatsApp
+            $message = $this->generateWhatsAppMessage($order, $cart);
+            
+            // Nettoyer le numéro WhatsApp
+            $whatsappNumber = $request->whatsapp_number;
+            $whatsappNumber = preg_replace('/[^0-9]/', '', $whatsappNumber);
+            
+            if (!str_starts_with($whatsappNumber, '229')) {
+                $whatsappNumber = '229' . $whatsappNumber;
+            }
+            
+            $whatsappUrl = "https://wa.me/{$whatsappNumber}?text=" . urlencode($message);
+
+            // Vider le panier
+            session()->forget('cart');
+            session()->forget('delivery_zone');
+            session()->forget('delivery_fee');
+
+            return redirect()->away($whatsappUrl);
+
+        } catch (\Exception $e) {
+            Log::error('Erreur lors de la commande:', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+            
+            return redirect()->back()->with('error', 'Erreur: ' . $e->getMessage());
+        }
+    }
+
+    // ✅ AJOUTER CETTE METHODE pour mettre à jour la livraison via AJAX
+    public function updateDelivery(Request $request)
     {
         $request->validate([
-            'customer_name' => 'required|string',
-            'customer_phone' => 'required|string',
-            'address' => 'required|string',
-            'payment_method' => 'required|in:on_delivery,transfer',
-            'instructions' => 'nullable|string',
-            'packaging' => 'required|in:0,100,300', // ✅ Validation du choix
+            'zone' => 'required|string',
+            'price' => 'required|numeric'
         ]);
 
-        $cart = session()->get('cart', []);
-        if (empty($cart)) {
-            return redirect()->route('menu')->with('error', 'Votre panier est vide');
-        }
+        session()->put('delivery_zone', $request->zone);
+        session()->put('delivery_fee', (int) $request->price);
 
+        // Recalculer le total
+        $cart = session()->get('cart', []);
         $subtotal = 0;
         foreach ($cart as $item) {
             $subtotal += $item['price'] * $item['quantity'];
         }
 
-        // ✅ Récupération du choix d'emballage
-        $packaging = (int) $request->input('packaging', 0);
-        $delivery = 1000;
-        $total = $subtotal + $packaging + $delivery;
-
-        // Création de la commande
-        $order = Order::create([
-            'customer_name' => $request->customer_name,
-            'customer_phone' => $request->customer_phone,
-            'address' => $request->address,
-            'instructions' => $request->instructions,
-            'payment_method' => $request->payment_method,
-            'subtotal' => $subtotal,
-            'packaging_fee' => $packaging,
-            'delivery_fee' => $delivery,
-            'total' => $total,
-            'cart_snapshot' => $cart,
-            'status' => 'pending',
-        ]);
-
-        // Sauvegarde des articles
+        $totalQuantity = 0;
         foreach ($cart as $item) {
-            OrderItem::create([
-                'order_id' => $order->id,
-                'product_name' => $item['name'],
-                'price' => $item['price'],
-                'quantity' => $item['quantity'],
-            ]);
+            $totalQuantity += $item['quantity'];
         }
 
-        // Génération du message WhatsApp
-        $message = $this->generateWhatsAppMessage($order, $cart);
-        $whatsappNumber = env('WHATSAPP_NUMBER', '2290195313398');
-        $whatsappUrl = "https://wa.me/{$whatsappNumber}?text=" . urlencode($message);
+        $packagingPerUnit = session()->get('packaging_per_unit', 0);
+        $packagingFee = $packagingPerUnit * $totalQuantity;
+        $deliveryFee = (int) $request->price;
+        $total = $subtotal + $packagingFee + $deliveryFee;
 
-        session()->forget('cart');
-
-        return redirect()->away($whatsappUrl);
+        return response()->json([
+            'success' => true,
+            'delivery_fee' => $deliveryFee,
+            'total' => $total,
+            'subtotal' => $subtotal,
+            'packaging_fee' => $packagingFee
+        ]);
     }
 
     private function generateWhatsAppMessage($order, $cart)
@@ -104,6 +221,7 @@ class CheckoutController extends Controller
         $lines[] = "👤 Client: {$order->customer_name}";
         $lines[] = "📞 Téléphone: {$order->customer_phone}";
         $lines[] = "📍 Adresse: {$order->address}";
+        $lines[] = "📍 Zone: {$order->delivery_zone}";
         $lines[] = "";
         $lines[] = "*DÉTAILS DE LA COMMANDE:*";
 
@@ -113,15 +231,14 @@ class CheckoutController extends Controller
 
         $lines[] = "";
         
-        // Affichage de l'emballage
         if ($order->packaging_fee > 0) {
-            $packagingLabel = $order->packaging_fee == 100 ? 'Emballage Standard' : 'Emballage Premium';
+            $packagingLabel = $order->packaging_per_unit == 100 ? 'Emballage Standard' : 'Emballage Premium';
             $lines[] = "📦 {$packagingLabel}: " . number_format($order->packaging_fee, 0, ',', ' ') . " FCFA";
         } else {
             $lines[] = "🛍️ Emballage: Sachet (gratuit)";
         }
         
-        $lines[] = "🚚 Livraison: " . number_format($order->delivery_fee, 0, ',', ' ') . " FCFA";
+        $lines[] = "🚚 Livraison ({$order->delivery_zone}): " . number_format($order->delivery_fee, 0, ',', ' ') . " FCFA";
         $lines[] = "💰 *TOTAL: " . number_format($order->total, 0, ',', ' ') . " FCFA*";
         $lines[] = "";
         $lines[] = "💳 Paiement: " . ($order->payment_method == 'on_delivery' ? 'À la livraison' : 'Virement bancaire');

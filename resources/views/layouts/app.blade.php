@@ -51,7 +51,7 @@
                 </nav>
                 
                 <div class="flex items-center space-x-4">
-                    <a href="https://wa.me/2290167361400" class="bg-green-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-green-600 transition">
+                    <a href="https://wa.me/2290191915851" class="bg-green-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-green-600 transition">
                         <i class="fab fa-whatsapp"></i>
                         <span>WhatsApp</span>
                         <a href="https://wa.me/2290195313398" class="bg-green-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-green-600 transition">

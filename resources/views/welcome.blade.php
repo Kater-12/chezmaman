@@ -11,7 +11,7 @@
                 <a href="{{ route('menu') }}" class="bg-orange-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-orange-600 transition">
                     Commander maintenant
                 </a>
-                <a href="https://wa.me/2290167361400" target="_blank" class="bg-green-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-green-600 transition inline-flex items-center">
+                <a href="https://wa.me/2290191915851" target="_blank" class="bg-green-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-green-600 transition inline-flex items-center">
                     <i class="fab fa-whatsapp mr-2"></i> WhatsApp
                 </a>
                 <a href="https://wa.me/2290195313398" target="_blank" class="bg-green-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-green-600 transition inline-flex items-center">
@@ -90,7 +90,7 @@
                 </div>
             </div>
             <div class="text-center mt-8">
-                <a href="https://wa.me/2290167361400" target="_blank" class="bg-orange-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-orange-600 transition inline-flex items-center">
+                <a href="https://wa.me/2290191915851" target="_blank" class="bg-orange-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-orange-600 transition inline-flex items-center">
                     <i class="fab fa-whatsapp mr-2"></i> Contactez-nous pour votre événement
                 </a>
             </div>
@@ -160,7 +160,7 @@
         <h2 class="text-3xl font-bold mb-4">Prêt à commander ?</h2>
         <p class="text-xl text-gray-600 mb-8">Contactez-nous maintenant ! Livraison en 15-30 minutes maximum garantie</p>
         <div class="flex justify-center space-x-4 flex-wrap gap-4">
-            <a href="https://wa.me/2290167361400" target="_blank" class="bg-green-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-green-600 transition inline-flex items-center">
+            <a href="https://wa.me/2290191915851" target="_blank" class="bg-green-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-green-600 transition inline-flex items-center">
                 <i class="fab fa-whatsapp mr-2"></i> WhatsApp 1
             </a>
             <a href="https://wa.me/2290195313398" target="_blank" class="bg-green-500 text-white px-8 py-3 rounded-full font-semibold hover:bg-green-600 transition inline-flex items-center">

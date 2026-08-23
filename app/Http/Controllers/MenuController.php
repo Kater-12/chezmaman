@@ -1,5 +1,4 @@
 <?php
-// app/Http/Controllers/MenuController.php
 
 namespace App\Http\Controllers;
 
@@ -11,17 +10,16 @@ class MenuController extends Controller
     public function index(Request $request)
     {
         $category = $request->get('category', 'all');
-
+        
+        // ✅ Utiliser 'available' au lieu de 'is_available'
         $query = Product::where('available', true);
         if ($category !== 'all') {
             $query->where('category', $category);
         }
         $products = $query->get();
-
-        // Récupération des catégories distinctes
+        
         $categories = Product::select('category')->distinct()->pluck('category');
-
-        // ✅ Retourner la vue dédiée au menu (pas 'welcome')
+        
         return view('menu', compact('products', 'categories', 'category'));
     }
 }

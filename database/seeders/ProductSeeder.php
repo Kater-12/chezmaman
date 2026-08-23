@@ -136,7 +136,7 @@ class ProductSeeder extends Seeder
         // 6. ALOCE SEUL
         // ============================================================
 
-        $this->createProduct('Aloco seul (prix selon demande)', 'aloco - Aloco seul', 'aloco', 0, 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRrrmP_usLC96gTtYlW5p7hvM9SiJRQ1u2XLR24f4OLpg&s=10');
+        $this->createProduct('Aloco seul (prix selon demande)', 'aloco - Aloco seul', 'aloco', 500, 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRrrmP_usLC96gTtYlW5p7hvM9SiJRQ1u2XLR24f4OLpg&s=10');
     }
 
     private function createProduct($name, $description, $category, $price, $image)
@@ -148,6 +148,7 @@ class ProductSeeder extends Seeder
             'price' => $price,
             'image_url' => $image,
             'available' => true,
+                    'is_available' => true,  // ✅ Ajouter cette ligne
         ]);
     }
 }

@@ -12,12 +12,12 @@ class Product extends Model
 
     protected $fillable = [
         'name', 'description', 'price', 'is_custom_price', 
-        'category', 'image_url', 'is_available'
+        'category', 'image_url', 'available'
     ];
 
     protected $casts = [
         'price' => 'decimal:0',
         'is_custom_price' => 'boolean',
-        'is_available' => 'boolean'
+        'available' => 'boolean'
     ];
 }

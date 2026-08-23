@@ -1,5 +1,4 @@
 <?php
-// app/Models/Order.php
 
 namespace App\Models;
 
@@ -11,12 +10,27 @@ class Order extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_name', 'customer_phone', 'address', 'instructions',
-        'payment_method', 'subtotal', 'packaging_fee', 'delivery_fee',
-        'total', 'cart_snapshot', 'status'
+        'customer_name',
+        'customer_phone',
+        'address',
+        'delivery_zone',
+        'instructions',
+        'payment_method',
+        'subtotal',
+        'packaging_fee',
+        'packaging_per_unit',
+        'delivery_fee',
+        'total',
+        'cart_snapshot',
+        'status'
     ];
 
     protected $casts = [
         'cart_snapshot' => 'array',
     ];
+
+    public function items()
+    {
+        return $this->hasMany(OrderItem::class);
+    }
 }

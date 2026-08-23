@@ -12,38 +12,30 @@
     
     @foreach($groupedProducts as $category => $products)
         <div id="{{ strtolower($category) }}" class="mb-16">
-            <h2 class="text-3xl font-bold mb-8 text-orange-600 border-b-2 border-orange-200 pb-2">{{ $category }}</h2>
+            <h2 class="text-3xl font-bold mb-8 text-orange-600 border-b-2 border-orange-200 pb-2">{{ ucfirst($category) }}</h2>
             <div class="grid md:grid-cols-3 lg:grid-cols-4 gap-6">
                 @foreach($products as $product)
-                    <div class="bg-white rounded-lg overflow-hidden shadow-lg product-card transition">
-                        <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-full h-48 object-cover">
+                    <div class="bg-white rounded-lg overflow-hidden shadow-lg product-card transition hover:shadow-xl">
+                        <img src="{{ $product->image_url ?? 'https://via.placeholder.com/400x300/FFA500/ffffff?text=Menu' }}" 
+                             alt="{{ $product->name }}" 
+                             class="w-full h-48 object-cover">
                         <div class="p-4">
                             <h3 class="text-lg font-bold mb-2">{{ $product->name }}</h3>
-                            <p class="text-gray-600 text-sm mb-3">{{ $product->description }}</p>
+                            <p class="text-gray-600 text-sm mb-3">{{ $product->description ?? '' }}</p>
                             
-                            @if($product->is_custom_price)
-                                <div class="mb-3">
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Prix personnalisé (FCFA)</label>
-                                    <input type="number" id="custom_price_{{ $product->id }}" class="w-full border border-gray-300 rounded-lg px-3 py-2" placeholder="Entrez le prix">
-                                </div>
-                                <p class="text-xs text-gray-500 mb-3">* Prix à définir par le client</p>
-                            @else
-                                <p class="text-2xl font-bold text-orange-600 mb-3">{{ number_format($product->price, 0, ',', ' ') }} FCFA</p>
-                            @endif
+                            <p class="text-2xl font-bold text-orange-600 mb-3">{{ number_format($product->price, 0, ',', ' ') }} FCFA</p>
                             
-                            <form action="{{ route('cart.add') }}" method="POST" class="add-to-cart-form">
-                                @csrf
-                                <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                <input type="hidden" name="custom_price" class="custom-price-input" value="">
-                                <div class="flex items-center space-x-2 mb-3">
-                                    <label class="text-sm">Quantité:</label>
-                                    <input type="number" name="quantity" value="1" min="1" class="w-20 border border-gray-300 rounded-lg px-2 py-1 text-center">
-                                </div>
-                                <button type="submit" class="w-full bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition flex items-center justify-center space-x-2">
-                                    <i class="fas fa-cart-plus"></i>
-                                    <span>Ajouter au panier</span>
-                                </button>
-                            </form>
+                            <div class="flex items-center space-x-2 mb-3">
+                                <label class="text-sm font-medium">Quantité:</label>
+                                <input type="number" class="quantity-input w-20 border border-gray-300 rounded-lg px-2 py-1 text-center" value="1" min="1">
+                            </div>
+                            
+                            <button class="add-to-cart w-full bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition font-semibold" 
+                                    data-id="{{ $product->id }}" 
+                                    data-name="{{ $product->name }}" 
+                                    data-price="{{ $product->price }}">
+                                <i class="fas fa-cart-plus mr-2"></i> Ajouter au panier
+                            </button>
                         </div>
                     </div>
                 @endforeach
@@ -53,25 +45,70 @@
 </div>
 
 @push('scripts')
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
-    // Handle custom price for Aloco
-    document.querySelectorAll('.add-to-cart-form').forEach(form => {
-        const productId = form.querySelector('input[name="product_id"]').value;
-        const customPriceInput = form.querySelector('.custom-price-input');
-        const priceField = document.getElementById(`custom_price_${productId}`);
+$(document).ready(function() {
+    // Ajout au panier - Version SIMPLE et fonctionnelle
+    $('.add-to-cart').on('click', function(e) {
+        e.preventDefault();
         
-        if (priceField) {
-            form.addEventListener('submit', function(e) {
-                const price = priceField.value;
-                if (!price || price <= 0) {
-                    e.preventDefault();
-                    alert('Veuillez entrer un prix pour l\'Aloco');
-                    return false;
+        const $btn = $(this);
+        const $card = $btn.closest('.p-4');
+        const quantity = parseInt($card.find('.quantity-input').val()) || 1;
+        
+        // Récupérer les données
+        const data = {
+            _token: '{{ csrf_token() }}',
+            product_id: $btn.data('id'),
+            name: $btn.data('name'),
+            price: $btn.data('price'),
+            quantity: quantity,
+            is_custom: false
+        };
+        
+        console.log('📦 Ajout au panier:', data);
+        
+        // Désactiver le bouton
+        $btn.prop('disabled', true);
+        $btn.html('<i class="fas fa-spinner fa-spin mr-2"></i> Ajout...');
+        
+        $.ajax({
+            url: '{{ route("cart.add") }}',
+            method: 'POST',
+            data: data,
+            dataType: 'json',
+            success: function(response) {
+                console.log('✅ Succès:', response);
+                
+                if (response.success) {
+                    // Animation de succès
+                    $btn.html('<i class="fas fa-check mr-2"></i> Ajouté !');
+                    $btn.removeClass('bg-orange-500').addClass('bg-green-500');
+                    
+                    setTimeout(function() {
+                        $btn.html('<i class="fas fa-cart-plus mr-2"></i> Ajouter au panier');
+                        $btn.removeClass('bg-green-500').addClass('bg-orange-500');
+                        $btn.prop('disabled', false);
+                    }, 1500);
+                    
+                    // Mettre à jour le compteur
+                    if (response.total_items) {
+                        $('.cart-count').text(response.total_items);
+                    }
                 }
-                customPriceInput.value = price;
-            });
-        }
+            },
+            error: function(xhr) {
+                console.error('❌ Erreur:', xhr);
+                console.error('❌ Réponse:', xhr.responseText);
+                
+                $btn.prop('disabled', false);
+                $btn.html('<i class="fas fa-cart-plus mr-2"></i> Ajouter au panier');
+                
+                alert('❌ Erreur lors de l\'ajout: ' + xhr.status);
+            }
+        });
     });
+});
 </script>
 @endpush
 @endsection

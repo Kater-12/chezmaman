@@ -16,8 +16,10 @@ Route::get('/menu', [ProductController::class, 'menu'])->name('menu');
 Route::get('/cart', [CartController::class, 'index'])->name('cart');
 Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
 Route::put('/cart/update', [CartController::class, 'update'])->name('cart.update');
-Route::delete('/cart/remove', [CartController::class, 'remove'])->name('cart.remove');
 
+Route::delete('/cart/remove', [CartController::class, 'remove'])->name('cart.remove');
+Route::post('/cart/update-packaging', [CartController::class, 'updatePackaging'])->name('cart.update.packaging');
 // Routes du checkout
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+Route::post('/checkout/update-delivery', [CheckoutController::class, 'updateDelivery'])->name('checkout.update.delivery');

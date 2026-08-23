@@ -1,62 +1,111 @@
 <?php
-// app/Http/Controllers/CartController.php
 
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Helpers\CartHelper;
-use App\Models\Product;
+use Illuminate\Support\Facades\Log;
 
 class CartController extends Controller
 {
     public function index()
     {
-        $cart = CartHelper::getCart();
-        $subtotal = CartHelper::getCartTotal();
-        $packagingFee = 100;
-        $packagingFee = 300;
-        $deliveryFee = 1000;
+        $cart = session()->get('cart', []);
+        
+        $subtotal = 0;
+        foreach ($cart as $item) {
+            $subtotal += $item['price'] * $item['quantity'];
+        }
+        
+        $packagingPerUnit = session()->get('packaging_per_unit', 0);
+        $packagingType = session()->get('packaging_type', 'sachet');
+        
+        $totalQuantity = 0;
+        foreach ($cart as $item) {
+            $totalQuantity += $item['quantity'];
+        }
+        
+        $packagingFee = $packagingPerUnit * $totalQuantity;
+        session()->put('packaging_fee', $packagingFee);
+        
+        $deliveryFee =0;
         $total = $subtotal + $packagingFee + $deliveryFee;
         
-        return view('cart', compact('cart', 'subtotal', 'packagingFee', 'deliveryFee', 'total'));
+        $packagingOptions = [
+            ['value' => 0, 'label' => 'Sachet (gratuit)', 'icon' => '🛍️', 'type' => 'sachet'],
+            ['value' => 100, 'label' => 'Emballage Standard (100 FCFA/unité)', 'icon' => '📦', 'type' => 'standard'],
+            ['value' => 300, 'label' => 'Emballage Premium (300 FCFA/unité)', 'icon' => '🎁', 'type' => 'premium'],
+        ];
+        
+        return view('cart', compact(
+            'cart', 
+            'subtotal', 
+            'packagingFee', 
+            'packagingPerUnit',
+            'packagingType', 
+            'deliveryFee', 
+            'total', 
+            'packagingOptions',
+            'totalQuantity'
+        ));
     }
     
     public function add(Request $request)
     {
+        // Valider les données
         $request->validate([
-            'product_id' => 'required|exists:products,id',
+            'product_id' => 'required',
+            'name' => 'required|string',
+            'price' => 'required|numeric',
             'quantity' => 'required|integer|min:1',
-            'custom_price' => 'nullable|numeric|min:0'
         ]);
         
-        $product = Product::findOrFail($request->product_id);
+        // Récupérer le panier
+        $cart = session()->get('cart', []);
+        $productId = $request->product_id;
         
-        $customPrice = null;
-        if ($product->is_custom_price && $request->has('custom_price') && $request->custom_price > 0) {
-            $customPrice = $request->custom_price;
-        } elseif ($product->is_custom_price && (!$request->has('custom_price') || $request->custom_price <= 0)) {
-            return back()->with('error', 'Veuillez entrer un prix pour l\'Aloco');
+        // Créer ou mettre à jour l'article
+        if (isset($cart[$productId])) {
+            $cart[$productId]['quantity'] += $request->quantity;
+        } else {
+            $cart[$productId] = [
+                'name' => $request->name,
+                'price' => (float) $request->price,
+                'quantity' => (int) $request->quantity,
+                'is_custom' => $request->is_custom ?? false
+            ];
         }
         
-        CartHelper::addToCart(
-            $product->id,
-            $product->name,
-            $product->price,
-            $request->quantity,
-            $customPrice
-        );
+        // Sauvegarder le panier
+        session()->put('cart', $cart);
         
-        return back()->with('success', 'Produit ajouté au panier !');
+        // Calculer le nombre d'articles
+        $totalItems = 0;
+        foreach ($cart as $item) {
+            $totalItems += $item['quantity'];
+        }
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Produit ajouté au panier !',
+            'cart_count' => count($cart),
+            'total_items' => $totalItems
+        ]);
     }
     
     public function update(Request $request)
     {
         $request->validate([
             'product_id' => 'required',
-            'quantity' => 'required|integer|min:0'
+            'quantity' => 'required|integer|min:1'
         ]);
         
-        CartHelper::updateQuantity($request->product_id, $request->quantity);
+        $cart = session()->get('cart', []);
+        $productId = $request->product_id;
+        
+        if (isset($cart[$productId])) {
+            $cart[$productId]['quantity'] = $request->quantity;
+            session()->put('cart', $cart);
+        }
         
         return response()->json(['success' => true]);
     }
@@ -67,8 +116,59 @@ class CartController extends Controller
             'product_id' => 'required'
         ]);
         
-        CartHelper::removeItem($request->product_id);
+        $cart = session()->get('cart', []);
+        $productId = $request->product_id;
+        
+        if (isset($cart[$productId])) {
+            unset($cart[$productId]);
+            session()->put('cart', $cart);
+        }
         
         return response()->json(['success' => true]);
+    }
+    
+    public function updatePackaging(Request $request)
+    {
+        $request->validate([
+            'packaging' => 'required|in:0,100,300'
+        ]);
+        
+        $packagingPerUnit = (int) $request->packaging;
+        
+        $packagingType = 'sachet';
+        if ($packagingPerUnit == 100) {
+            $packagingType = 'standard';
+        } elseif ($packagingPerUnit == 300) {
+            $packagingType = 'premium';
+        }
+        
+        session()->put('packaging_per_unit', $packagingPerUnit);
+        session()->put('packaging_type', $packagingType);
+        
+        // Recalculer
+        $cart = session()->get('cart', []);
+        $subtotal = 0;
+        $totalQuantity = 0;
+        foreach ($cart as $item) {
+            $subtotal += $item['price'] * $item['quantity'];
+            $totalQuantity += $item['quantity'];
+        }
+        
+        $packagingFee = $packagingPerUnit * $totalQuantity;
+        session()->put('packaging_fee', $packagingFee);
+        
+        $deliveryFee = 0;
+        $total = $subtotal + $packagingFee + $deliveryFee;
+        
+        return response()->json([
+            'success' => true,
+            'subtotal' => $subtotal,
+            'packaging_fee' => $packagingFee,
+            'packaging_per_unit' => $packagingPerUnit,
+            'packaging_type' => $packagingType,
+            'total_quantity' => $totalQuantity,
+            'delivery_fee' => $deliveryFee,
+            'total' => $total
+        ]);
     }
 }
